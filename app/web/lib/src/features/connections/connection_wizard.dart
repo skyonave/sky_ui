@@ -341,10 +341,69 @@ class _ConnectionWizardState extends State<ConnectionWizard> {
           model.connectionErrors = e.fields;
           model.connectionStep = 'parameters';
         }
-        if (e.code == 'route_policy_invalid') {
+        if (e.code == 'route_policy_invalid' ||
+            e.code == 'port_in_use' ||
+            e.code == 'port_reserved') {
           model.connectionStep = 'parameters';
         }
       });
+    }
+  }
+
+  Future<void> nextStep() async {
+    final core = model.selectedCore, protocol = model.selectedProtocol;
+    if (model.connectionStep != 'parameters' ||
+        model.editingId != null ||
+        core == null ||
+        protocol == null ||
+        !store.definition(core, protocol).usesPort) {
+      setState(model.advanceConnection);
+      return;
+    }
+    if (generatingFields.isNotEmpty) return;
+    final requested = model.draft['port'] ?? '';
+    final port = int.tryParse(requested);
+    if (port == null || port < 1 || port > 65535) {
+      setState(model.advanceConnection);
+      return;
+    }
+    final generation = ++fieldGeneration;
+    setState(() => generatingFields.add('available-port'));
+    try {
+      final result = await api.generateConnectionFields(
+        draftRevision,
+        core,
+        protocol,
+        'available-port',
+        {'port': requested},
+        routeId: routeId,
+      );
+      if (!mounted ||
+          generation != fieldGeneration ||
+          model.connectionStep != 'parameters' ||
+          model.draft['port'] != requested)
+        return;
+      setState(() {
+        if (result['port'] != '$port') {
+          model.draft['port'] = result['port']!;
+          model.error = t('builder.portReplaced', {
+            'old': requested,
+            'port': result['port']!,
+          });
+        } else {
+          model.error = null;
+          model.advanceConnection();
+        }
+      });
+    } on ApiClientException catch (failure) {
+      if (mounted &&
+          generation == fieldGeneration &&
+          model.connectionStep == 'parameters') {
+        setState(() => model.error = runtimeMessage(failure.code));
+      }
+    } finally {
+      if (mounted && generation == fieldGeneration)
+        setState(() => generatingFields.remove('available-port'));
     }
   }
 
@@ -960,12 +1019,11 @@ class _ConnectionWizardState extends State<ConnectionWizard> {
                             : 'common.save')
                       : 'builder.next',
                 ),
-                model.connectionStep == 'review'
-                    ? saveConnection
-                    : () => setState(model.advanceConnection),
+                model.connectionStep == 'review' ? saveConnection : nextStep,
                 classes: 'button primary',
                 disabled:
                     dataBusy ||
+                    generatingFields.isNotEmpty ||
                     dependencyBusy ||
                     routeLoading ||
                     routeLoadError != null ||

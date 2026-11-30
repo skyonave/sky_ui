@@ -521,6 +521,7 @@ const englishStrings = <String, String>{
   "common.next": "Continue",
   "common.noUsers": "Unassigned",
   "common.portUsed": "Another connection already uses this port",
+  "builder.portReplaced": "Port {old} is in use. Available port {port} is selected. Review it and click Next.",
   "common.required": "Fill in the required fields",
   "common.save": "Save",
   "common.saved": "Changes saved",

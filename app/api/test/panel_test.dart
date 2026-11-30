@@ -696,6 +696,26 @@ void main() {
         expect(remote.occupied, isNot(contains(port)));
       }
       expect(remote.portQueries, List.filled(5, 'entry'));
+      final replacement = await panel.generateConnectionFields(
+        revision,
+        'mihomo',
+        'vless',
+        'available-port',
+        {'port': '${remote.occupied.first}'},
+        routeId: route.id,
+      );
+      expect(remote.occupied, isNot(contains(int.parse(replacement['port']!))));
+      expect(
+        await panel.generateConnectionFields(
+          revision,
+          'mihomo',
+          'vless',
+          'available-port',
+          replacement,
+          routeId: route.id,
+        ),
+        replacement,
+      );
       expect(repository.revision, revision);
       expect(repository.read().connections, before.connections);
       expect(remote.configurations, isEmpty);
@@ -865,6 +885,8 @@ void main() {
         // The same base port belongs to a local connection and can still be
         // used independently by the remote entry. Existing local grants must
         // not steal the port from another host either.
+        expect(remote.queries, ['entry']);
+        remote.queries.clear();
         final localDocument = await native.readAsString();
         remote.occupied.addAll(Iterable.generate(20000, (i) => 20000 + i));
         if (preferredOccupied)

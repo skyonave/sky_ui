@@ -15,9 +15,28 @@ export 'uninstall.dart';
 
 Future<void> cliMain(List<String> args) async {
   if (args.isEmpty || ['--help', '-h'].contains(args.first)) {
-    stdout.writeln(
-      'Sky UI: status, version, setup, start|stop|restart [panel|core|all|sing-box|xray|amneziawg],\nlogs [target] [-f] [-n 100], certificates [status|setup|check|logs],\nbackup, backups, restore ID, install-core|update-core|remove-core [engine], update, cleanup, uninstall',
-    );
+    stdout.writeln(terminalStyle('Sky UI', '1;33'));
+    for (final section in const {
+      'Панель': ['status', 'version', 'setup', 'update'],
+      'Службы и логи': [
+        'start|stop|restart [panel|core|all|sing-box|xray|amneziawg]',
+        'logs [target] [-f] [-n 100]',
+      ],
+      'Ядра': ['install-core|update-core|remove-core [engine]'],
+      'Сертификаты': ['certificates [status|setup|check|logs]'],
+      'Обслуживание': [
+        'backup',
+        'backups',
+        'restore ID',
+        'cleanup',
+        'uninstall',
+      ],
+    }.entries) {
+      stdout.writeln('\n${terminalStyle(section.key, '1;36')}');
+      for (final usage in section.value) {
+        stdout.writeln('  skyui $usage');
+      }
+    }
     return;
   }
   managed();

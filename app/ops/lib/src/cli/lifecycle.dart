@@ -5,11 +5,24 @@ import '../platform/host.dart';
 import 'context.dart';
 
 Future<void> status() async {
-  stdout.writeln('Sky UI / ${panelVersion()}');
-  for (final unit in allUnits)
+  stdout.writeln(terminalStyle('Sky UI / ${panelVersion()}', '1;33'));
+  for (final unit in allUnits) {
+    final state = (await command([
+      'systemctl',
+      'is-active',
+      unit,
+    ], check: false)).stdout.toString().trim();
+    final color = switch (state) {
+      'active' => '32',
+      'failed' => '1;31',
+      'activating' || 'deactivating' => '33',
+      _ => '0',
+    };
+    final label = '$unit:';
     stdout.writeln(
-      '$unit: ${(await command(['systemctl', 'is-active', unit], check: false)).stdout.toString().trim()}',
+      '${stdout.hasTerminal ? label.padRight(40) : label} ${terminalStyle(state, color)}',
     );
+  }
 }
 
 Future<void> lifecycle(String action, String target) async {

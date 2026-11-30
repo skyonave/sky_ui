@@ -133,12 +133,15 @@ class ConnectionCommands {
         ))
       throw const ApiException('port_in_use', status: 422);
     if (port != null &&
-        input.ingress == Connection.localNode &&
         (old == null ||
             old.value.port != port ||
-            old.value.ingress != input.ingress) &&
-        !await portProbe(port)) {
-      throw const ApiException('port_in_use', status: 422);
+            old.value.ingress != input.ingress)) {
+      final transport = routes?.transport;
+      final occupied = input.ingress == Connection.localNode
+          ? !await portProbe(port)
+          : transport is EngineRelayTransport &&
+                (await transport.occupiedPorts(input.ingress)).contains(port);
+      if (occupied) throw const ApiException('port_in_use', status: 422);
     }
     final secretInput = {...input.settings};
     for (final f

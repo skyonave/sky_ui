@@ -163,6 +163,7 @@ class PanelService {
     final data = repository.read();
     await _check(revision);
     var ingress = Connection.localNode;
+    var needsUnprivilegedPort = false;
     if (routeId.isNotEmpty) {
       final selected = data.namedRoutes
           .where((route) => route.id == routeId)
@@ -175,6 +176,8 @@ class PanelService {
         throw const ApiException('route_protocol_unsupported', status: 422);
       }
       ingress = selected.nodes.first;
+      needsUnprivilegedPort =
+          selected.nodes.length > 1 || ingress != Connection.localNode;
       if (ingress != Connection.localNode &&
           routes?.transport.nodes().containsKey(ingress) != true) {
         throw const ApiException('route_node_missing', status: 409);
@@ -186,7 +189,8 @@ class PanelService {
     if (definition == null)
       throw const ApiException('protocol_unavailable', status: 422);
     final current = definition.defaults(values), result = <String, String>{};
-    if (fieldId == 'port' ||
+    if (fieldId == 'available-port' ||
+        fieldId == 'port' ||
         fieldId == 'defaults' && (values['port'] ?? '').isEmpty) {
       final reserved = <int>{
         if (ingress == Connection.localNode)
@@ -195,7 +199,8 @@ class PanelService {
             managers.values.map((m) => m.core.controller.port),
           ),
         ...allocatedPortsOnNode(data, ingress),
-        if (int.tryParse(values['port'] ?? '') != null)
+        if (fieldId != 'available-port' &&
+            int.tryParse(values['port'] ?? '') != null)
           int.parse(values['port']!),
       };
       var probe = portProbe;
@@ -209,6 +214,21 @@ class PanelService {
         // The remote worker observes TCP and UDP sockets on the entry host.
         // A local bind says nothing about that host's port availability.
         probe = (_) async => true;
+      }
+      if (fieldId == 'available-port') {
+        final requested = int.tryParse(values['port'] ?? '');
+        if (requested == null ||
+            requested < (needsUnprivilegedPort ? 1024 : 1) ||
+            requested > 65535) {
+          throw const ApiException('port_invalid', status: 422);
+        }
+        if (!reserved.contains(requested) && await probe(requested)) {
+          return {'port': '$requested'};
+        }
+        reserved.add(requested);
+        return {
+          'port': '${await randomConnectionPort(reserved, probe: probe)}',
+        };
       }
       result['port'] = '${await randomConnectionPort(reserved, probe: probe)}';
       if (fieldId == 'port') return result;

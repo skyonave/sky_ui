@@ -1060,6 +1060,7 @@ class AppStrings {
       'common.required': 'Заполните обязательные поля',
       'common.invalidPort': 'Порт должен быть целым числом от 1 до 65535',
       'common.portUsed': 'Этот порт уже используется другим подключением',
+      'builder.portReplaced': 'Порт {old} занят. Выбран свободный порт {port}. Проверьте его и нажмите «Далее».',
       'common.invalidName': 'Введите название',
       'common.error': 'Ошибка',
       'modal.new': 'Новое подключение',

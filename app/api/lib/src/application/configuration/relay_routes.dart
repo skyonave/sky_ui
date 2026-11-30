@@ -7,6 +7,7 @@ import 'package:sky_ui_shared/sky_ui_shared.dart';
 import '../../engines/managed_core.dart';
 import '../../shared/api_exception.dart';
 import '../access/records.dart';
+import '../connections/field_generators.dart';
 import '../contracts/configuration_codec.dart';
 import 'route_policy.dart';
 
@@ -165,10 +166,25 @@ class RelayRoutes {
         throw const ApiException('route_address_unavailable', status: 422);
       }
       final offset = _random.nextInt(20000);
-      final port = Iterable.generate(
-        20000,
-        (j) => 40000 + (offset + j) % 20000,
-      ).where(reserved.add).firstOrNull;
+      final target = nodes[edge.to];
+      final worker = transport;
+      final occupied = target != _local && worker is EngineRelayTransport
+          ? await worker.occupiedPorts(target)
+          : const <int>{};
+      int? port;
+      var bindAttempts = 0;
+      for (var j = 0; j < 20000; j++) {
+        final candidate = 40000 + (offset + j) % 20000;
+        if (reserved.contains(candidate) || occupied.contains(candidate))
+          continue;
+        if (target == _local) {
+          if (bindAttempts++ >= 200) break;
+          if (!await connectionPortAvailable(candidate)) continue;
+        }
+        port = candidate;
+        reserved.add(port);
+        break;
+      }
       if (port == null) throw const ApiException('port_in_use', status: 409);
       result.addAll({
         'relay:port:$i': '$port',

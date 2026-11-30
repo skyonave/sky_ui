@@ -3,6 +3,15 @@ import 'dart:io';
 import '../features/maintenance/worker.dart';
 import '../platform/host.dart';
 
+String terminalStyle(String text, String style) {
+  if (!stdout.supportsAnsiEscapes ||
+      !stdout.hasTerminal ||
+      Platform.environment.containsKey('NO_COLOR') ||
+      Platform.environment['TERM'] == 'dumb')
+    return text;
+  return '\x1b[${style}m$text\x1b[0m';
+}
+
 Future<void> interactive(List<String> args, {bool check = true}) async {
   final p = await Process.start(
     args.first,
