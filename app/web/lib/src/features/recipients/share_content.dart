@@ -36,13 +36,8 @@ class ShareContent extends StatelessComponent {
     final artifact = selected >= 0 && selected < shareData!.links.length
         ? shareData!.links[selected]
         : null;
-    final url = selected >= 0 && selected < shareData!.links.length
-        ? shareData!.links[selected].payload
-        : shareData!.subscriptionUrl;
-    final qr = QrImage(
-      QrCode.fromData(data: url, errorCorrectLevel: QrErrorCorrectLevel.M),
-    );
-    final size = qr.moduleCount + 8;
+    final url = artifact?.payload ?? shareData!.subscriptionUrl;
+    final jsonFile = artifact?.filename?.endsWith('.json') == true;
     return div([
       p([
         Component.text(t('share.description', {'name': user.name})),
@@ -56,7 +51,13 @@ class ShareContent extends StatelessComponent {
           ),
           for (var i = 0; i < shareData!.links.length; i++)
             option(
-              [Component.text(shareData!.links[i].name)],
+              [
+                Component.text(
+                  shareData!.links[i].filename?.endsWith('.json') == true
+                      ? '${shareData!.links[i].name} · sing-box (.json)'
+                      : shareData!.links[i].name,
+                ),
+              ],
               value: '$i',
               selected: shareSelection == '$i',
             ),
@@ -65,72 +66,47 @@ class ShareContent extends StatelessComponent {
         onChange: (v) => onSelection(v.first),
         attributes: {'aria-label': t('share.type')},
       ),
-      div([
-        el(
-          'svg',
-          [
-            el(
-              'rect',
-              [],
-              attributes: {'width': '$size', 'height': '$size', 'fill': '#fff'},
-            ),
-            for (var row = 0; row < qr.moduleCount; row++)
-              for (var col = 0; col < qr.moduleCount; col++)
-                if (qr.isDark(row, col))
-                  el(
-                    'rect',
-                    [],
-                    attributes: {
-                      'x': '${col + 4}',
-                      'y': '${row + 4}',
-                      'width': '1',
-                      'height': '1',
-                      'fill': '#111',
-                    },
-                  ),
-          ],
-          attributes: {
-            'viewBox': '0 0 $size $size',
-            'shape-rendering': 'crispEdges',
-            'role': 'img',
-            'aria-label': url,
-          },
+      if (jsonFile)
+        p([Component.text(t('share.singBoxFile'))])
+      else ...[
+        _qrCode(url),
+        txt(
+          artifact?.content != null
+              ? 'AmneziaWG 3.1 · .conf'
+              : selected < 0
+              ? t('share.format')
+              : t('share.uriFormat', {
+                  'protocol': Uri.parse(url).scheme.toUpperCase(),
+                }),
+          classes: 'muted small',
         ),
-      ], classes: 'qr-code'),
-      txt(
-        artifact?.content != null
-            ? 'AmneziaWG 3.1 · .conf'
-            : selected < 0
-            ? t('share.format')
-            : t('share.uriFormat', {
-                'protocol': Uri.parse(url).scheme.toUpperCase(),
-              }),
-        classes: 'muted small',
-      ),
-      div([
-        input<String>(
-          value: url,
-          attributes: {
-            'readonly': '',
-            'aria-label': t(
-              selected < 0 ? 'share.subscriptionUrl' : 'share.uri',
-            ),
-          },
-        ),
-        iconButton('copy', t('common.copy'), () async {
-          try {
-            await web.window.navigator.clipboard.writeText(url).toDart;
-            notify(t('common.copied'));
-          } catch (_) {
-            notify(t('common.copyFailed'));
-          }
-        }),
-      ], classes: 'copy-field'),
+        div([
+          input<String>(
+            value: url,
+            attributes: {
+              'readonly': '',
+              'aria-label': t(
+                selected < 0 ? 'share.subscriptionUrl' : 'share.uri',
+              ),
+            },
+          ),
+          iconButton('copy', t('common.copy'), () async {
+            try {
+              await web.window.navigator.clipboard.writeText(url).toDart;
+              notify(t('common.copied'));
+            } catch (_) {
+              notify(t('common.copyFailed'));
+            }
+          }),
+        ], classes: 'copy-field'),
+      ],
       if (artifact?.content != null)
         action(t('maintenance.download'), () {
           final blob = web.Blob(
             [url.toJS].toJS,
-            web.BlobPropertyBag(type: 'text/plain;charset=utf-8'),
+            web.BlobPropertyBag(
+              type: jsonFile ? 'application/json' : 'text/plain;charset=utf-8',
+            ),
           );
           final objectUrl = web.URL.createObjectURL(blob);
           final link = web.HTMLAnchorElement()
@@ -140,5 +116,44 @@ class ShareContent extends StatelessComponent {
           web.URL.revokeObjectURL(objectUrl);
         }, glyph: 'down'),
     ], classes: 'share-content');
+  }
+
+  Component _qrCode(String url) {
+    final qr = QrImage(
+      QrCode.fromData(data: url, errorCorrectLevel: QrErrorCorrectLevel.M),
+    );
+    final size = qr.moduleCount + 8;
+    return div([
+      el(
+        'svg',
+        [
+          el(
+            'rect',
+            [],
+            attributes: {'width': '$size', 'height': '$size', 'fill': '#fff'},
+          ),
+          for (var row = 0; row < qr.moduleCount; row++)
+            for (var col = 0; col < qr.moduleCount; col++)
+              if (qr.isDark(row, col))
+                el(
+                  'rect',
+                  [],
+                  attributes: {
+                    'x': '${col + 4}',
+                    'y': '${row + 4}',
+                    'width': '1',
+                    'height': '1',
+                    'fill': '#111',
+                  },
+                ),
+        ],
+        attributes: {
+          'viewBox': '0 0 $size $size',
+          'shape-rendering': 'crispEdges',
+          'role': 'img',
+          'aria-label': url,
+        },
+      ),
+    ], classes: 'qr-code');
   }
 }

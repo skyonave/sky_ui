@@ -3,6 +3,24 @@
   "coreId": "sing-box",
   "releases": [
     {
+      "version": "v1.14.7",
+      "verified": true,
+      "panelVersions": ["2.1.2"],
+      "verifiedAt": "2026-12-01",
+      "platforms": {
+        "linux-amd64": {
+          "verified": true,
+          "asset": "sing-box-1.14.7-linux-amd64.tar.gz",
+          "sha256": "f75e976ec0159c7d4734708d66247303a3f5c923614aa37c5764bfd82e57b97a"
+        },
+        "linux-arm64": {
+          "verified": true,
+          "asset": "sing-box-1.14.7-linux-arm64.tar.gz",
+          "sha256": "281d1ac13395622b14c79db146403fdae6d16b1eb7ac421dfbc29e55a6e0d54a"
+        }
+      }
+    },
+    {
       "version": "v1.14.4",
       "verified": true,
       "panelVersions": [

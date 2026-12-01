@@ -32,7 +32,12 @@ class FleetSupervisor extends FakeSupervisor {
 }
 
 class ProxyFixture extends ProxyConfiguration {
-  ProxyFixture(super.coreId, {required super.supervisor, required super.core});
+  ProxyFixture(
+    super.coreId, {
+    required super.supervisor,
+    required super.core,
+    required super.certificatesDirectory,
+  });
   @override
   Future<void> verifyRunning(PanelData data, ManagedCore core) async {}
   @override
@@ -75,7 +80,12 @@ void main() {
         supervisor: supervisor,
         stateDirectory: '${root.path}/instances',
       );
-      codecs[id] = ProxyFixture(id, core: core, supervisor: supervisor);
+      codecs[id] = ProxyFixture(
+        id,
+        core: core,
+        supervisor: supervisor,
+        certificatesDirectory: root.path,
+      );
       await File(core.configuration).writeAsString(
         codecs[id]!.compile(
           PanelData(serverName: 'test', address: 'example.com'),
@@ -472,6 +482,54 @@ void main() {
         client['proxies'][0]['reality-opts']['support-x25519mlkem768'],
         true,
       );
+    },
+  );
+  test(
+    'recipient share offers a Naive file alongside its public-CA URI',
+    () async {
+      await File('${root.path}/index.json').writeAsString(
+        jsonEncode({
+          'cert': {
+            'host': 'tls.example.org',
+            'expiresAt': DateTime.now()
+                .toUtc()
+                .add(const Duration(days: 3))
+                .toIso8601String(),
+          },
+        }),
+      );
+      final snapshot = await panel.saveConnection(
+        repository.revision,
+        const Connection(
+          id: '',
+          name: 'naive',
+          coreId: 'sing-box',
+          instanceId: 'sing-box',
+          protocolId: 'naive',
+          port: 35551,
+          settings: {'certificateId': 'cert'},
+        ),
+      );
+      await panel.saveRecipient(
+        repository.revision,
+        Recipient(
+          id: '',
+          name: 'recipient',
+          connectionIds: [snapshot.connections.single.id],
+        ),
+      );
+      final data = repository.read();
+      final share = await panel.share(data.recipients.single.id);
+      expect(
+        share.links.where((link) => link.uri.startsWith('naive+https://')),
+        hasLength(1),
+      );
+      final file = share.links.singleWhere((link) => link.content != null);
+      expect(file.filename, 'Sky-UI-${data.grants.single.id}.json');
+      final outbound = jsonDecode(file.content!)['outbounds'].single;
+      expect(outbound['server'], data.address);
+      expect(outbound['tls']['server_name'], 'tls.example.org');
+      expect(outbound['password'], data.grants.single.credentials['password']);
     },
   );
   test('native Naive link uses its certificate hostname', () {

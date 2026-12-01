@@ -1180,7 +1180,7 @@ class AppStrings {
           'За последние 10 секунд трафика не замечено.',
       'users.presence.help.unavailable':
           'Ядро пока не предоставило данные о подключении.',
-      'users.subscription': 'QR-код',
+      'users.subscription': 'Поделиться',
       'users.none': 'Пока нет пользователей',
       'users.nameHelp':
           'Имя видно только вам в панели. Пользователь не получает учётную запись и не входит в панель.',
@@ -1189,6 +1189,7 @@ class AppStrings {
       'share.title': 'Поделиться доступом',
       'share.description': 'Личная подписка · {name}',
       'share.format': 'Автоматический формат по клиенту',
+      'share.singBoxFile': 'Скачайте JSON и выберите его при создании локального профиля в sing-box. Для NaiveProxy нужна сборка с Cronet.',
       'share.excluded':
           '{client}: не входят в подписку — {names}. Доступны отдельно в подходящем клиенте.',
       'runtime.error.generation_unsupported':

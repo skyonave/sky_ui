@@ -9,7 +9,7 @@
 | Core | Tested version | Protocols |
 | --- | --- | --- |
 | [mihomo](https://github.com/MetaCubeX/mihomo) | v1.19.34 | VLESS, Hysteria 2, Shadowsocks, TUIC v5, Mieru, TrustTunnel |
-| [sing-box](https://github.com/SagerNet/sing-box) | v1.14.4 | VLESS, NaiveProxy, Hysteria 2, Shadowsocks, TUIC v5 |
+| [sing-box](https://github.com/SagerNet/sing-box) | v1.14.7 | VLESS, NaiveProxy, Hysteria 2, Shadowsocks, TUIC v5 |
 | [Xray](https://github.com/XTLS/Xray-core) | v26.11.9 | VLESS, Shadowsocks |
 | [AmneziaWG Go](https://github.com/amnezia-vpn/amneziawg-go) | v3.1.20261116 | AmneziaWG 3.1 |
 

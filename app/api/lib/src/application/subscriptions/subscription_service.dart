@@ -11,6 +11,7 @@ import '../contracts/configuration_codec.dart';
 import '../engines/core_manager.dart';
 import '../engines/registry.dart';
 import 'client_exporter.dart';
+import 'sing_box_profile.dart';
 
 class SubscriptionService {
   SubscriptionService({
@@ -138,7 +139,11 @@ class SubscriptionService {
       throw const ApiException('not_found', status: 404);
     await _canExport(id);
     final endpoints = _clientEndpoints(data, id);
-    final links = ShareUriCodec().links(endpoints);
+    final links = [
+      ...ShareUriCodec().links(endpoints),
+      for (final endpoint in endpoints)
+        if (endpoint.protocolId == 'naive') singBoxNaiveFile(endpoint),
+    ];
     return RecipientShare(
       subscriptionUrl: config.webOrigin.resolve('/s/${user.token}').toString(),
       links: links,

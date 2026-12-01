@@ -1515,6 +1515,7 @@ const englishStrings = <String, String>{
   "share.excluded":
       "{client} excludes {names} from this subscription. Use a compatible client for those connections.",
   "share.format": "Automatic format detection",
+  "share.singBoxFile": "Download the JSON file and select it when creating a local profile in sing-box. NaiveProxy requires a build with Cronet.",
   "share.selectUser":
       "Choose a user on the Users page to share their subscription.",
   "share.subscription": "Subscription",
@@ -1587,7 +1588,7 @@ const englishStrings = <String, String>{
   "users.presence.offline": "Offline",
   "users.presence.online": "Online",
   "users.presence.recent": "Recently active",
-  "users.subscription": "QR code",
+  "users.subscription": "Share",
   "users.title": "Users",
   "users.total": "Total users",
 };
