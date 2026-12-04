@@ -27,6 +27,7 @@ import '../features/updates/update_card.dart';
 import '../shared/api/api_client.dart';
 import '../shared/components/page_helpers.dart';
 import '../shared/components/primitives.dart';
+import '../shared/components/removal.dart';
 import '../shared/forms/protocol_field.dart';
 import '../shared/localization/strings.dart';
 import '../shared/protocols/catalog.dart';
@@ -115,7 +116,7 @@ class AppView extends StatelessComponent {
                 api: controller.api,
                 localName: controller.store.serverName,
                 onChanged: controller.refreshPanel,
-                routes: controller.store.routes,
+                snapshot: controller.panelData,
               ),
             if (controller.page == 'routing')
               if (controller.panelData case final snapshot?)
@@ -610,12 +611,27 @@ class AppView extends StatelessComponent {
                       ),
                     ),
                   ]),
-                if (controller.modal == 'delete')
+                if (controller.modal == 'delete') ...[
                   p([
                     Component.text(
                       t('modal.deleteHint', {'name': controller.deleteName!}),
                     ),
                   ]),
+                  if (controller.deleteKind == 'connection' &&
+                      controller.panelData != null)
+                    ...deferredRemovalOptions(
+                      nodes: controller.panelData!.connections
+                          .where((c) => c.id == controller.deleteId)
+                          .expand((c) => c.route),
+                      names: controller.panelData!.routeNodes,
+                      selected: controller.deferredNodes,
+                      toggle: (id) => controller.mutate(() {
+                        if (!controller.deferredNodes.add(id))
+                          controller.deferredNodes.remove(id);
+                      }),
+                      disabled: controller.dataBusy,
+                    ),
+                ],
                 if (controller.error != null)
                   div(
                     [icon('info'), Component.text(controller.error!)],
@@ -774,7 +790,7 @@ class AppView extends StatelessComponent {
                       action(
                         t('common.delete'),
                         controller.performDelete,
-                        disabled: !controller.canEdit,
+                        disabled: !controller.canDelete,
                         classes: 'button danger',
                       ),
                   ], classes: 'modal-footer-actions'),

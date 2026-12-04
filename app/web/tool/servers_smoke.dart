@@ -15,6 +15,35 @@ void main() {
     ServersPage(
       api: api,
       localName: 'Panel',
+      snapshot: const PanelSnapshot(
+        revision: 7,
+        serverName: 'Panel',
+        address: 'example.net',
+        synchronized: true,
+        deliveryReady: true,
+        protocols: {},
+        recipients: [],
+        routeNodes: {'node_fixture': 'DE', 'exit': 'Exit'},
+        pendingRemovalNodes: ['node_fixture'],
+        routes: [
+          NamedRoute(
+            id: 'path',
+            name: 'Shared route',
+            nodes: ['node_fixture', 'exit'],
+          ),
+        ],
+        connections: [
+          Connection(
+            id: 'entry',
+            name: 'Office connection',
+            coreId: 'mihomo',
+            protocolId: 'vless',
+            port: 443,
+            routeId: 'path',
+            route: ['node_fixture', 'exit'],
+          ),
+        ],
+      ),
       onChanged: () async {
         refreshes++;
       },
@@ -80,14 +109,66 @@ Future<void> check() async {
           .contains('Stopped'),
       'Successful installation must refresh this node inventory.',
     );
+    button('Apply removals on server').click();
+    await frame();
+    require(api.synced, 'Pending cleanup must use the current revision.');
+    web.HTMLInputElement skip() =>
+        web.document.querySelector('.removal-node input')
+            as web.HTMLInputElement;
+    button('Remove').click();
+    await frame();
+    final preview = web.document.body!.textContent!;
+    require(
+      preview.contains('Shared route') && preview.contains('Office connection'),
+      'Confirmation must list affected routes and connections.',
+    );
+    require(
+      web.document.querySelectorAll('.removal-node').length == 1 &&
+          !skip().checked,
+      'Only the remaining remote node may be deferred, by explicit choice.',
+    );
+    skip().click();
+    await frame();
+    button('Cancel').click();
+    await frame();
+    button('Remove').click();
+    await frame();
+    require(
+      !api.forgot && !skip().checked,
+      'Cancel must discard the selection.',
+    );
+    skip().click();
+    await frame();
+    button('Remove server, routes and connections').click();
+    await frame();
+    require(api.forgot && refreshes == 3, 'Removal must refresh the panel.');
     result.textContent =
-        'PASS: rename, client domain, refresh, four engines, remote AWG installation';
+        'PASS: server editing, engines, deferred cleanup and removal';
   } catch (error) {
     result.textContent = 'FAIL: $error';
   }
 }
 
 class _Api extends ApiClient {
+  bool synced = false, forgot = false;
+  @override
+  Future<void> syncRemovals(String id, int revision) async {
+    synced = id == node.id && revision == 7;
+  }
+
+  @override
+  Future<void> forgetServer(
+    String id,
+    int revision,
+    Set<String> deferNodes,
+  ) async {
+    forgot =
+        id == node.id &&
+        revision == 7 &&
+        deferNodes.length == 1 &&
+        deferNodes.contains('exit');
+  }
+
   ServerNode node = const ServerNode(
     id: 'node_fixture',
     name: 'DE',

@@ -18,6 +18,7 @@ abstract interface class AccessRepository {
   PanelData read();
   void prepare(DeploymentIntent intent);
   void clearPending();
+  void clearRemovedNode(String node);
   void commit(
     PanelData data,
     String configuration, {

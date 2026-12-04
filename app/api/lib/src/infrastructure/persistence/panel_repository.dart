@@ -168,7 +168,23 @@ class PanelRepository implements AccessRepository {
     [intent.previous, intent.candidate, intent.wasRunning ? 1 : 0],
   );
   void clearPending() => _db.execute('DELETE FROM deployment WHERE id = 1');
+  Map<String, Map<String, String>> _deferredRemoval() =>
+      (jsonDecode(metadata('deferredRemoval') ?? '{}') as Map).map(
+        (key, value) =>
+            MapEntry(key as String, Map<String, String>.from(value as Map)),
+      );
+
+  @override
+  void clearRemovedNode(String node) => transaction(() {
+    final pending = _deferredRemoval();
+    if (pending.remove(node) != null) {
+      _set('deferredRemoval', jsonEncode(pending));
+      _set('revision', '${revision + 1}');
+    }
+  });
+
   PanelData read() => PanelData(
+    deferredRemoval: _deferredRemoval(),
     coreSettings: (jsonDecode(metadata('coreSettings') ?? '{}') as Map).map(
       (k, v) => MapEntry(k as String, Map<String, String>.from(v as Map)),
     ),
@@ -263,6 +279,7 @@ class PanelRepository implements AccessRepository {
     }
     _set('serverName', data.serverName);
     _set('coreSettings', jsonEncode(data.coreSettings));
+    _set('deferredRemoval', jsonEncode(data.deferredRemoval));
     _set(
       'namedRoutes',
       jsonEncode(data.namedRoutes.map((r) => r.toJson()).toList()),

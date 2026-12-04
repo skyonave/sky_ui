@@ -433,6 +433,9 @@ label { display: flex; flex-direction: column; gap: 8px; color: #bfbfbf; }
   .toast { left: 50%; width: max-content; max-width: calc(100vw - 30px); }
 }
 .enabled-checkbox { display: block; width: 16px; height: 16px; margin: 0 auto; cursor: pointer; }
+.removal-node { display: flex; align-items: center; gap: 9px; margin: 8px 0; cursor: pointer; }
+.removal-node .enabled-checkbox { flex: none; margin: 0; }
+.removal-warning { color: #c7a46b; line-height: 1.45; overflow-wrap: anywhere; }
 .user-name { display: flex; align-items: center; gap: 12px; }
 .users-table table, .connections-table table { table-layout: fixed; width: 100%; }
 .connections-table table { min-width: 900px; }

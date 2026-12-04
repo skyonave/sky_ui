@@ -80,11 +80,13 @@ class PanelData {
     Map<String, Map<String, String>>? coreSettings,
     this.relays = const [],
     List<NamedRoute>? namedRoutes,
+    Map<String, Map<String, String>>? deferredRemoval,
   }) : connections = connections ?? [],
        recipients = recipients ?? [],
        grants = grants ?? [],
        coreSettings = coreSettings ?? {},
-       namedRoutes = namedRoutes ?? [];
+       namedRoutes = namedRoutes ?? [],
+       deferredRemoval = deferredRemoval ?? {};
   String serverName;
   String address;
   final List<StoredConnection> connections;
@@ -93,6 +95,13 @@ class PanelData {
   final Map<String, Map<String, String>> coreSettings;
   final List<RelayLink> relays;
   final List<NamedRoute> namedRoutes;
+  // Last deployed hash per node and engine, retained across offline deletions.
+  final Map<String, Map<String, String>> deferredRemoval;
+
+  void removeConnections(Set<String> ids) {
+    grants.removeWhere((grant) => ids.contains(grant.connectionId));
+    connections.removeWhere((connection) => ids.contains(connection.value.id));
+  }
 
   /// Promote legacy policies without changing effective engine configuration.
   PanelData migrateRoutes() {
@@ -134,6 +143,9 @@ class PanelData {
     address: address,
     connections: [...connections],
     namedRoutes: [...namedRoutes],
+    deferredRemoval: {
+      for (final e in deferredRemoval.entries) e.key: {...e.value},
+    },
     recipients: [...recipients],
     grants: [...grants],
     coreSettings: {

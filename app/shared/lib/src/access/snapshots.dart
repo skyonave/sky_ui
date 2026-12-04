@@ -22,6 +22,7 @@ class PanelSnapshot {
     this.routeNodes = const {},
     this.routeAddresses = const {},
     this.remoteInstanceStates = const {},
+    this.pendingRemovalNodes = const [],
     this.routes = const [],
   });
   final int revision;
@@ -40,9 +41,12 @@ class PanelSnapshot {
   final Map<String, String> routeNodes;
   final Map<String, String> routeAddresses;
   final Map<String, String> remoteInstanceStates;
+  final List<String> pendingRemovalNodes;
   final List<NamedRoute> routes;
   Map<String, Object?> toJson() => {
     'revision': revision,
+    if (pendingRemovalNodes.isNotEmpty)
+      'pendingRemovalNodes': pendingRemovalNodes,
     'routes': routes.map((r) => r.toJson()).toList(),
     'connections': connections.map((v) => v.toJson()).toList(),
     'recipients': recipients.map((v) => v.toJson()).toList(),
@@ -65,6 +69,9 @@ class PanelSnapshot {
   };
   factory PanelSnapshot.fromJson(Map<String, dynamic> json) => PanelSnapshot(
     revision: json['revision'] as int,
+    pendingRemovalNodes: List<String>.from(
+      json['pendingRemovalNodes'] as List? ?? [],
+    ),
     routes: [
       for (final r in json['routes'] as List? ?? [])
         NamedRoute.fromJson(Map<String, dynamic>.from(r as Map)),

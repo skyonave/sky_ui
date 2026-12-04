@@ -153,8 +153,10 @@ class ConfigurationTransaction {
   Future<T> apply<T>(
     int revision,
     Future<void> Function(PanelData) update,
-    Future<T> Function() complete,
-  ) => registry.exclusive((controls) async {
+    Future<T> Function() complete, {
+    Set<String> deferNodes = const {},
+    String? syncNode,
+  }) => registry.exclusive((controls) async {
     await checkRevision(revision);
     busy = true;
     var prepared = false;
@@ -178,8 +180,13 @@ class ConfigurationTransaction {
             manager.core,
             codecs: registry.codecs,
             cores: managers.values.map((m) => m.core),
+            deferNodes: deferNodes,
+            syncNode: syncNode,
           ) ??
           const <RelayChange>[];
+      if (syncNode != null && after.deferredRemoval.containsKey(syncNode)) {
+        throw const ApiException('core_unavailable', status: 409);
+      }
       for (final owner in managers.values) {
         stage = 'validate ${owner.core.coreId} configuration';
         final native = registry.codec(owner.core.coreId);

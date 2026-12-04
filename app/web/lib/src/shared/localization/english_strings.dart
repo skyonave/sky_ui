@@ -266,7 +266,18 @@ const englishStrings = <String, String>{
   'servers.emptyLogs': 'No log entries',
   'servers.remove': 'Remove',
   'servers.removeHelp':
-      'Remove the server from the panel? The service keeps running. To revoke the key, remove /var/lib/sky-ui-node/.ssh/authorized_keys on the VPS.',
+      'The panel will remove this server and delete its local access key. Services and existing access may remain active on the server. Stop them manually when you can reach it.',
+  'servers.removedRoutes': 'Routes to delete',
+  'servers.removedConnections':
+      'These connections will be removed from the panel and subscriptions. Users keep their other connections.',
+  'servers.removeWithRoutes': 'Remove server, routes and connections',
+  'servers.cleanupPending':
+      'Deleted connections may still work on this server. Apply the changes when it is reachable.',
+  'servers.syncRemovals': 'Apply removals on server',
+  'removal.defer':
+      'If a server is unreachable, select it to defer its configuration update.',
+  'removal.warning':
+      'Old profiles may still work on the selected servers. When they are reachable, open Servers and select Apply removals on server.',
   'servers.state.active': 'Running',
   'servers.state.inactive': 'Stopped',
   'servers.state.failed': 'Service failed',
@@ -281,6 +292,8 @@ const englishStrings = <String, String>{
   'servers.error.server_duplicate': 'This SSH address is already registered.',
   'servers.error.server_limit': 'The server limit has been reached.',
   'servers.error.server_busy': 'Wait for the current operation to finish.',
+  'servers.error.server_cleanup_incomplete':
+      'The related routes and connections have been removed. The panel could not finish clearing the server record. Refresh the page and retry removal if the server is still listed.',
   'servers.error.server_key_failed': 'Could not create the node identity.',
   'servers.error.server_ssh_failed':
       'SSH connection failed. Check the address, host key and node installation.',
@@ -521,7 +534,8 @@ const englishStrings = <String, String>{
   "common.next": "Continue",
   "common.noUsers": "Unassigned",
   "common.portUsed": "Another connection already uses this port",
-  "builder.portReplaced": "Port {old} is in use. Available port {port} is selected. Review it and click Next.",
+  "builder.portReplaced":
+      "Port {old} is in use. Available port {port} is selected. Review it and click Next.",
   "common.required": "Fill in the required fields",
   "common.save": "Save",
   "common.saved": "Changes saved",
@@ -1063,7 +1077,7 @@ const englishStrings = <String, String>{
   "mihomo.native.zero-rtt.help":
       "Allows QUIC early data on reconnection. It reduces reconnect latency and requires compatible client settings.",
   "modal.core": "Core",
-  "modal.deleteHint": "“{name}” will be removed from the local preview.",
+  "modal.deleteHint": "Delete “{name}” and its access grants?",
   "modal.deleteTitle": "Delete this record?",
   "modal.edit": "Edit connection",
   "modal.general": "General parameters",
@@ -1515,7 +1529,8 @@ const englishStrings = <String, String>{
   "share.excluded":
       "{client} excludes {names} from this subscription. Use a compatible client for those connections.",
   "share.format": "Automatic format detection",
-  "share.singBoxFile": "Download the JSON file and select it when creating a local profile in sing-box. NaiveProxy requires a build with Cronet.",
+  "share.singBoxFile":
+      "Download the JSON file and select it when creating a local profile in sing-box. NaiveProxy requires a build with Cronet.",
   "share.selectUser":
       "Choose a user on the Users page to share their subscription.",
   "share.subscription": "Subscription",

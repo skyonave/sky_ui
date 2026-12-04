@@ -7,6 +7,7 @@ import '../../application/access/panel_service.dart';
 import '../../infrastructure/process/ssh_servers.dart';
 import '../../features/updates/core_updates.dart';
 import '../../shared/api_exception.dart';
+import 'removal.dart';
 
 void registerServerRoutes(
   Router router,
@@ -197,6 +198,36 @@ void registerServerRoutes(
     await changeCore(() => service.bootstrap(id, user, key, password));
     return Response.json(body: {'data': true});
   });
+  router.post('/api/v1/servers/<id>/forget', (
+    RequestContext context,
+    String id,
+  ) async {
+    final service = enabled();
+    final value = await _body(context, limit: 65536);
+    final revision = value['revision'];
+    if (panel == null || revision is! int || value['confirmed'] != true) {
+      throw const ApiException('request_invalid', status: 400);
+    }
+    await panel.forgetServer(
+      revision,
+      id,
+      service.remove,
+      deferNodes: deferredNodes(value),
+    );
+    return Response.json(body: {'data': true});
+  });
+  router.post('/api/v1/servers/<id>/sync-removals', (
+    RequestContext context,
+    String id,
+  ) async {
+    enabled();
+    final revision = (await _body(context))['revision'];
+    if (panel == null || revision is! int) {
+      throw const ApiException('request_invalid', status: 400);
+    }
+    await panel.syncRemovals(revision, id);
+    return Response.json(body: {'data': true});
+  });
   router.delete('/api/v1/servers/<id>', (
     RequestContext context,
     String id,
@@ -216,6 +247,7 @@ void registerServerRoutes(
           throw const ApiException('route_node_in_use', status: 409);
         }
         await service.remove(id);
+        panel.repository.clearRemovedNode(id);
       });
     }
     return Response.json(body: {'data': true});

@@ -57,6 +57,15 @@ class AwgCodec extends AmneziaConfiguration {
 }
 
 class AdvertisedRelayFixture extends RelayFixture {
+  final offline = <String>{};
+
+  @override
+  Future<RelayState> inspect(String node) {
+    if (offline.contains(node))
+      throw const ApiException('server_ssh_failed', status: 502);
+    return super.inspect(node);
+  }
+
   @override
   Map<String, ServerNode> nodes() => {
     ...super.nodes(),
@@ -276,6 +285,124 @@ void main() {
       expect(repository.read().grants.single.credentials, oldGrants);
       expect(await native.readAsString(), baselineConfig);
       expect(supervisor.calls, isEmpty);
+    },
+  );
+
+  test(
+    'offline deletion retains a checked cleanup until the node returns',
+    () async {
+      final transport = AdvertisedRelayFixture();
+      panel = service(routes: RelayRoutes(transport, allowNew: true));
+      final route = (await panel.saveNamedRoute(
+        repository.revision,
+        const NamedRoute(id: '', name: 'Remote', nodes: ['entry']),
+      )).routes.single;
+      final c = (await panel.saveConnection(
+        repository.revision,
+        input().copyWith(routeId: route.id),
+      )).connections.single;
+      await recipient(c.id);
+      final deployed = transport.hashes['entry']!;
+      transport.offline.add('entry');
+      final revision = repository.revision;
+      await expectLater(
+        panel.deleteConnection(revision, c.id),
+        throwsA(isA<ApiException>()),
+      );
+      await expectLater(
+        panel.deleteConnection(revision, c.id, deferNodes: {'exit'}),
+        throwsA(isA<ApiException>()),
+      );
+      final result = await panel.deleteConnection(
+        revision,
+        c.id,
+        deferNodes: {'entry'},
+      );
+      expect(result.connections, isEmpty);
+      expect(result.routes.single.id, route.id);
+      expect(result.recipients.single.connectionIds, isEmpty);
+      expect(result.pendingRemovalNodes, ['entry']);
+      expect(repository.read().deferredRemoval['entry']!['mihomo'], deployed);
+      expect(transport.hashes['entry'], deployed);
+      transport.offline.clear();
+      transport.hashes['entry'] = 'unexpected change';
+      await expectLater(
+        panel.syncRemovals(repository.revision, 'entry'),
+        throwsA(
+          isA<ApiException>().having(
+            (e) => e.code,
+            'code',
+            'route_configuration_out_of_sync',
+          ),
+        ),
+      );
+      expect(repository.read().deferredRemoval, isNotEmpty);
+      transport.hashes['entry'] = deployed;
+      await panel.syncRemovals(repository.revision, 'entry');
+      expect(transport.hashes['entry'], digest(RelayFixture.base));
+      expect(repository.read().deferredRemoval, isEmpty);
+    },
+  );
+
+  test(
+    'forgetting an offline ingress cleans its exit and preserves unrelated routes',
+    () async {
+      final transport = AdvertisedRelayFixture();
+      panel = service(routes: RelayRoutes(transport, allowNew: true));
+      final route = (await panel.saveNamedRoute(
+        repository.revision,
+        const NamedRoute(id: '', name: 'Remote', nodes: ['entry', 'exit']),
+      )).routes.single;
+      final c = (await panel.saveConnection(
+        repository.revision,
+        input().copyWith(routeId: route.id),
+      )).connections.single;
+      await recipient(c.id);
+      await panel.saveNamedRoute(
+        repository.revision,
+        const NamedRoute(id: '', name: 'Other', nodes: ['exit']),
+      );
+      final removed = <String>[];
+      Future<void> remove(String node) async {
+        removed.add(node);
+      }
+
+      transport.offline.add('entry');
+      await expectLater(
+        panel.forgetServer(repository.revision - 1, 'entry', remove),
+        throwsA(isA<ApiException>()),
+      );
+      transport.offline.add('exit');
+      await expectLater(
+        panel.forgetServer(repository.revision, 'entry', remove),
+        throwsA(isA<ApiException>()),
+      );
+      expect(removed, isEmpty);
+      expect(repository.read().grants, isNotEmpty);
+      transport.offline.remove('exit');
+      await expectLater(
+        panel.forgetServer(repository.revision, 'entry', (_) async {
+          throw const ApiException('server_busy', status: 409);
+        }),
+        throwsA(
+          isA<ApiException>().having(
+            (e) => e.code,
+            'code',
+            'server_cleanup_incomplete',
+          ),
+        ),
+      );
+      expect(repository.read().connections, isEmpty);
+      expect(repository.read().deferredRemoval, contains('entry'));
+      await panel.forgetServer(repository.revision, 'entry', remove);
+      expect(removed, ['entry']);
+      expect(transport.hashes['exit'], digest(RelayFixture.base));
+      final data = repository.read();
+      expect(data.namedRoutes.single.name, 'Other');
+      expect(data.connections, isEmpty);
+      expect(data.grants, isEmpty);
+      expect(data.recipients, hasLength(1));
+      expect(data.deferredRemoval, isEmpty);
     },
   );
 

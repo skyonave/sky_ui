@@ -7,6 +7,7 @@ import 'package:sky_ui_shared/sky_ui_shared.dart';
 import '../../shared/api/api_client.dart';
 import '../../shared/components/page_helpers.dart';
 import '../../shared/components/primitives.dart';
+import '../../shared/components/removal.dart';
 import '../../shared/localization/strings.dart';
 
 class ServersPage extends StatefulComponent {
@@ -14,14 +15,14 @@ class ServersPage extends StatefulComponent {
     required this.api,
     required this.localName,
     required this.onChanged,
-    this.routes = const [],
+    this.snapshot,
     super.key,
   });
 
   final ApiClient api;
   final String localName;
   final Future<void> Function() onChanged;
-  final List<NamedRoute> routes;
+  final PanelSnapshot? snapshot;
 
   @override
   State<ServersPage> createState() => _ServersPageState();
@@ -38,6 +39,8 @@ class _ServersPageState extends State<ServersPage> {
   bool busy = false;
   bool adding = false;
   String? removeId;
+  int? removeRevision;
+  final deferredNodes = <String>{};
   ({String node, String core})? removeEngine;
   String? bootstrapId;
   String bootstrapUser = 'root';
@@ -159,8 +162,17 @@ class _ServersPageState extends State<ServersPage> {
     }
   }
 
-  Future<void> remove(String id) async {
-    await component.api.removeServer(id);
+  Future<void> remove(String id, {required bool cascade}) async {
+    if (cascade) {
+      try {
+        await component.api.forgetServer(id, removeRevision!, deferredNodes);
+      } on ApiClientException {
+        await component.onChanged();
+        rethrow;
+      }
+    } else {
+      await component.api.removeServer(id);
+    }
     nodes = nodes.where((node) => node.id != id).toList();
     states.remove(id);
     logs.remove(id);
@@ -231,7 +243,9 @@ class _ServersPageState extends State<ServersPage> {
   String errorMessage(String code) {
     final key = 'servers.error.$code';
     final message = t(key);
-    return message == key ? t('servers.error.generic') : message;
+    if (message != key) return message;
+    final runtime = 'runtime.error.$code';
+    return t(runtime) == runtime ? t('servers.error.generic') : t(runtime);
   }
 
   Component field(
@@ -365,6 +379,61 @@ class _ServersPageState extends State<ServersPage> {
     ], classes: 'server-actions'),
   ]);
 
+  Component removeConfirmation(ServerNode node) {
+    final snapshot = component.snapshot;
+    final routes =
+        snapshot?.routes.where((r) => r.nodes.contains(node.id)).toList() ??
+        <NamedRoute>[];
+    final ids = routes.map((r) => r.id).toSet();
+    final connections =
+        snapshot?.connections
+            .where((c) => c.route.contains(node.id) || ids.contains(c.routeId))
+            .toList() ??
+        <Connection>[];
+    final cascade = routes.isNotEmpty || connections.isNotEmpty;
+    final stale = removeRevision != snapshot?.revision;
+    return div([
+      p([txt(t('servers.removeHelp'))], classes: 'removal-warning'),
+      if (routes.isNotEmpty) ...[
+        p([txt(t('servers.removedRoutes'))]),
+        el('ul', [
+          for (final route in routes) el('li', [txt(route.name)]),
+        ]),
+      ],
+      if (connections.isNotEmpty) ...[
+        p([txt(t('servers.removedConnections'))]),
+        el('ul', [
+          for (final c in connections) el('li', [txt(c.name)]),
+        ]),
+      ],
+      ...deferredRemovalOptions(
+        nodes: connections.expand((c) => c.route).where((id) => id != node.id),
+        names: snapshot?.routeNodes ?? const {},
+        selected: deferredNodes,
+        toggle: (id) => setState(() {
+          if (!deferredNodes.add(id)) deferredNodes.remove(id);
+        }),
+        disabled: busy || stale,
+      ),
+      if (stale) p([txt(t('runtime.error.state_changed'))], classes: 'notice'),
+      div([
+        action(
+          t(cascade ? 'servers.removeWithRoutes' : 'servers.remove'),
+          () => unawaited(
+            run(() => remove(node.id, cascade: cascade), nodeId: node.id),
+          ),
+          disabled: busy || stale,
+          classes: 'button danger',
+        ),
+        action(
+          t('common.cancel'),
+          () => setState(() => removeId = null),
+          disabled: busy,
+        ),
+      ], classes: 'server-actions'),
+    ]);
+  }
+
   Component serverCard(ServerNode node) => div(
     [
       div([
@@ -393,7 +462,7 @@ class _ServersPageState extends State<ServersPage> {
           t('servers.relayAddressShort'): node.relayAddress ?? node.host,
           t(
             'servers.usedRoutes',
-          ): '${component.routes.where((r) => r.nodes.contains(node.id)).length}',
+          ): '${component.snapshot?.routes.where((r) => r.nodes.contains(node.id)).length ?? 0}',
         }.entries)
           div([
             el('dt', [txt(e.key)]),
@@ -477,21 +546,26 @@ class _ServersPageState extends State<ServersPage> {
           ], classes: 'server-actions'),
         ], classes: 'server-edit'),
       if (bootstrapId == node.id) bootstrapForm(node),
-      if (removeId == node.id) ...[
-        p([txt(t('servers.removeHelp'))]),
-        div([
-          action(
-            t('servers.remove'),
-            () => unawaited(run(() => remove(node.id), nodeId: node.id)),
-            disabled: busy,
+      if (component.snapshot?.pendingRemovalNodes.contains(node.id) ==
+          true) ...[
+        p([txt(t('servers.cleanupPending'))], classes: 'removal-warning'),
+        action(
+          t('servers.syncRemovals'),
+          () => unawaited(
+            run(() async {
+              await component.api.syncRemovals(
+                node.id,
+                component.snapshot!.revision,
+              );
+              await component.onChanged();
+            }, nodeId: node.id),
           ),
-          action(
-            t('common.cancel'),
-            () => setState(() => removeId = null),
-            disabled: busy,
-          ),
-        ], classes: 'server-actions'),
-      ] else
+          disabled: busy,
+        ),
+      ],
+      if (removeId == node.id)
+        removeConfirmation(node)
+      else
         div([
           action(
             t('servers.edit'),
@@ -518,7 +592,11 @@ class _ServersPageState extends State<ServersPage> {
           ),
           action(
             t('servers.remove'),
-            () => setState(() => removeId = node.id),
+            () => setState(() {
+              removeId = node.id;
+              removeRevision = component.snapshot?.revision;
+              deferredNodes.clear();
+            }),
             disabled: busy,
           ),
         ], classes: 'server-actions'),

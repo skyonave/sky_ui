@@ -124,6 +124,30 @@ class ApiClient {
     await _request('/api/v1/servers/$id', method: 'DELETE');
   }
 
+  Future<void> forgetServer(
+    String id,
+    int revision,
+    Set<String> deferNodes,
+  ) async {
+    await _request(
+      '/api/v1/servers/$id/forget',
+      post: true,
+      payload: {
+        'revision': revision,
+        'confirmed': true,
+        'deferNodes': deferNodes.toList(),
+      },
+    );
+  }
+
+  Future<void> syncRemovals(String id, int revision) async {
+    await _request(
+      '/api/v1/servers/$id/sync-removals',
+      post: true,
+      payload: {'revision': revision},
+    );
+  }
+
   Future<void> bootstrapServer(
     String id,
     String user,
@@ -516,10 +540,18 @@ class ApiClient {
     id == null ? 'POST' : 'PUT',
     {'revision': revision, 'recipient': value.toJson()},
   );
-  Future<PanelSnapshot> delete(int revision, String kind, String id) => _mutate(
+  Future<PanelSnapshot> delete(
+    int revision,
+    String kind,
+    String id, {
+    Set<String> deferNodes = const {},
+  }) => _mutate(
     '/api/v1/${kind == 'connection' ? 'connections' : 'recipients'}/$id',
     'DELETE',
-    {'revision': revision},
+    {
+      'revision': revision,
+      if (deferNodes.isNotEmpty) 'deferNodes': deferNodes.toList(),
+    },
   );
   Future<PanelSnapshot> saveSettings(
     int revision,

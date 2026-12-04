@@ -9,6 +9,7 @@ import '../../application/subscriptions/client_exporter.dart';
 import '../../features/connections/sni_scanner.dart';
 import '../../shared/api_exception.dart';
 import '../responses.dart';
+import 'removal.dart';
 
 void registerAccessRoutes(
   Router router,
@@ -231,7 +232,13 @@ void registerAccessRoutes(
     String id,
   ) async {
     final value = await body(context);
-    return data(await panel.deleteConnection(value['revision'] as int, id));
+    return data(
+      await panel.deleteConnection(
+        value['revision'] as int,
+        id,
+        deferNodes: deferredNodes(value),
+      ),
+    );
   });
   router.post('/api/v1/recipients', (context) => saveRecipient(context));
   router.put(

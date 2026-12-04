@@ -68,12 +68,15 @@ class AppController {
 
   bool get canInspect => panelData != null && !dataBusy;
 
-  bool get canEdit =>
+  bool get canDelete =>
       canInspect &&
       dataError == null &&
       panelData!.synchronized &&
       !observations.runtimeBusy &&
-      !maintenanceBusy &&
+      !maintenanceBusy;
+
+  bool get canEdit =>
+      canDelete &&
       observations.runtimes.any(
         (r) => r.platformSupported && r.binaryAvailable,
       );
@@ -250,6 +253,7 @@ class AppController {
   String? editedAddress;
 
   String? deleteKind;
+  final deferredNodes = <String>{};
 
   String? deleteId;
 
@@ -415,8 +419,9 @@ class AppController {
     bool dismiss = false,
     void Function()? optimistic,
     void Function(ApiClientException)? onError,
+    bool deleting = false,
   }) async {
-    if (!canEdit) return false;
+    if (!(deleting ? canDelete : canEdit)) return false;
     final previous = panelData!;
     dataGeneration++;
     observations.runtimeGeneration++;
@@ -582,7 +587,8 @@ class AppController {
   }
 
   void confirmDelete(String kind, String id, String name) {
-    if (!canEdit) return;
+    if (!canDelete) return;
+    deferredNodes.clear();
     deleteKind = kind;
     deleteId = id;
     deleteName = name;
@@ -593,7 +599,8 @@ class AppController {
     final kind = deleteKind!;
     final id = deleteId!;
     await changePanel(
-      () => api.delete(dialogRevision, kind, id),
+      () => api.delete(dialogRevision, kind, id, deferNodes: deferredNodes),
+      deleting: true,
       dismiss: true,
     );
   }

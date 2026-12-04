@@ -302,8 +302,11 @@ class RelayRoutes {
     ManagedCore core, {
     Map<String, ConfigurationCodec> codecs = const {},
     Iterable<ManagedCore> cores = const [],
+    Set<String> deferNodes = const {},
+    String? syncNode,
   }) async {
     final nodes = <String>{
+      if (syncNode != null) syncNode,
       for (final c in [...after.connections, ...before.connections])
         ...c.value.route.reversed.where((node) => node != _local),
     };
@@ -356,7 +359,14 @@ class RelayRoutes {
             : native.compile(data, remoteCore, base);
         final previous = compile(old);
         final candidate = compile(next);
-        if (candidate == previous) continue;
+        final deferred = before.deferredRemoval[node]?[engine];
+        if (candidate == previous && !(syncNode == node && deferred != null))
+          continue;
+        if (deferNodes.contains(node)) {
+          (after.deferredRemoval[node] ??= {})[engine] =
+              deferred ?? digest(previous);
+          continue;
+        }
         if (candidate.length > 512 * 1024) {
           throw const ApiException(
             'route_configuration_too_large',
@@ -373,7 +383,13 @@ class RelayRoutes {
                 transport.inspect(node));
         if (!state.installed)
           throw const ApiException('binary_missing', status: 409);
-        if (state.hash != digest(previous)) {
+        if (deferred != null) {
+          final remaining = after.deferredRemoval[node]!;
+          remaining.remove(engine);
+          if (remaining.isEmpty) after.deferredRemoval.remove(node);
+          if (state.hash == digest(candidate)) continue;
+        }
+        if (state.hash != (deferred ?? digest(previous))) {
           throw const ApiException(
             'route_configuration_out_of_sync',
             status: 409,

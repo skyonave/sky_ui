@@ -286,6 +286,7 @@ class PanelService {
       readiness[owner.core.id] = ready;
     }
     return PanelSnapshot(
+      pendingRemovalNodes: data.deferredRemoval.keys.toList(),
       settingsInstances: [
         for (final owner in managers.values)
           if (_codec(owner.core.coreId) is CoreSettingsCodec) owner.core.id,
@@ -416,13 +417,92 @@ class PanelService {
       id: route.id,
     );
   });
-  Future<PanelSnapshot> deleteConnection(int revision, String id) =>
-      _change(revision, (data) async {
-        if (!data.connections.any((c) => c.value.id == id))
-          throw const ApiException('not_found', status: 404);
-        data.grants.removeWhere((g) => g.connectionId == id);
-        data.connections.removeWhere((c) => c.value.id == id);
-      });
+  Future<PanelSnapshot> deleteConnection(
+    int revision,
+    String id, {
+    Set<String> deferNodes = const {},
+  }) => deployment.apply(
+    revision,
+    (data) async {
+      final connection = data.connections
+          .where((c) => c.value.id == id)
+          .firstOrNull;
+      if (connection == null)
+        throw const ApiException('not_found', status: 404);
+      if (deferNodes.contains(Connection.localNode) ||
+          !connection.value.route.toSet().containsAll(deferNodes)) {
+        throw const ApiException('request_invalid', status: 400);
+      }
+      data.removeConnections({id});
+    },
+    _snapshot,
+    deferNodes: deferNodes,
+  );
+
+  Future<void> syncRemovals(int revision, String node) => deployment.apply(
+    revision,
+    (data) async {
+      if (node == Connection.localNode ||
+          !data.deferredRemoval.containsKey(node) ||
+          routes?.transport.nodes().containsKey(node) != true) {
+        throw const ApiException('state_changed', status: 409);
+      }
+    },
+    () async {},
+    syncNode: node,
+  );
+
+  Future<void> forgetServer(
+    int revision,
+    String node,
+    Future<void> Function(String) removeRegistration, {
+    Set<String> deferNodes = const {},
+  }) => deployment.apply(
+    revision,
+    (data) async {
+      if (node == Connection.localNode ||
+          routes?.transport.nodes().containsKey(node) != true) {
+        throw const ApiException('not_found', status: 404);
+      }
+      final routeIds = {
+        for (final route in data.namedRoutes)
+          if (route.nodes.contains(node)) route.id,
+      };
+      final affected = data.connections
+          .where(
+            (c) =>
+                c.value.route.contains(node) ||
+                routeIds.contains(c.value.routeId),
+          )
+          .toList();
+      final remoteNodes = affected.expand((c) => c.value.route).toSet()
+        ..remove(Connection.localNode);
+      if (!remoteNodes.containsAll(deferNodes)) {
+        throw const ApiException('request_invalid', status: 400);
+      }
+      data.removeConnections({for (final c in affected) c.value.id});
+      data.namedRoutes.removeWhere((route) => routeIds.contains(route.id));
+    },
+    () async {
+      // Dependencies are already committed. Report partial completion explicitly.
+      try {
+        await removeRegistration(node);
+        repository.clearRemovedNode(node);
+      } on Exception {
+        log.event(
+          'Server registration cleanup failed after removing dependencies',
+          level: 'warning',
+        );
+        throw const ApiException('server_cleanup_incomplete', status: 409);
+      }
+      log.event(
+        'Remote server removed from the panel without remote cleanup',
+        level: 'warning',
+      );
+    },
+    deferNodes: {node, ...deferNodes},
+  );
+
   Future<PanelSnapshot> saveNamedRoute(
     int revision,
     NamedRoute value, {
